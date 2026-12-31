@@ -93,6 +93,34 @@ python examples/rhythm_demo.py
 
 ---
 
+## 上中下三层（`dafeiyu.layers`）
+
+在十块之外的一层组合：用「底层记忆」喂「中层统计」，再拿中层的硬证据回头改信念。
+三块加起来只有四个文件、零依赖，全部显式传库路径（不会猜目录）。
+
+```python
+from dafeiyu import layers
+
+r = layers.run_all(
+    aut=r"D:\my-bot\plugin\autonomy.db",
+    lm=r"D:\my-bot\data\plugin_data\astrbot_plugin_livingmemory\livingmemory.db",
+    mid=r"D:\my-bot\mid\mid.db",
+    dry=True,            # 只算不写；dry 时底层只统计、中层算在内存、顶层不跑
+)
+```
+
+| 层 | 模块 | 做什么 |
+|---|---|---|
+| 底 | `layers.bottom` | 给每条记忆补 `event_time` / `temporal_status` / `metadata.slot`；按「区间模型」挂 `metadata.ctx`（当时在做什么），区间上限 3 小时，超了留空，绝不挂后来的 pick |
+| 中 | `layers.engine` | 按天分桶（frames）、找出动作与记忆对不上的日子（links）、写可引用的结论（signals：`fake_done` / `repick_total` / `top_stale_days:*` / `vitals_flat`）、列出卡住不动的（stuck） |
+| 上 | `layers.top` | 拿 signals 对四条信念：假完成→支持、反复挑→反例、做扎实→反例、上层冻住→支持；`conf = clamp(0.50 + 0.05·support − 0.12·counter, 0.15, 0.95)`；幂等，同一来源数字变了就原地更新 |
+
+几条踩过坑才定下来的规矩：底层写真实库前先确认 AstrBot 没在跑、备份用 sqlite backup API
+（WAL 库单拷 .db 是旧快照）、已有 `event_time` 不覆盖、时间差超 180 天标 `time_suspect`；
+中层里「假完成」的轨迹在 `intentions.why` 列（`progress` 是自由文字，里面没有工具名）。
+
+---
+
 ## 十块
 
 | 模块 | 一句话 | 依赖 |
@@ -107,6 +135,7 @@ python examples/rhythm_demo.py
 | `perm` | 五档权限 —— 她能不能改自己的代码 | json 文件 |
 | `school` | 技能学校 —— 从对话里攒「下次该怎么做」 | aiosqlite（可选） |
 | `tuning` | 不改代码调阈值 | json 文件 |
+| `layers` | 上中下三层：记忆时间化 → 中层统计 → 拿证据改信念 | **纯标准库** |
 
 **九块零依赖**，全部标准库（`json / sqlite3 / math / datetime / hashlib / re / zoneinfo`）。
 只有 `school` 真正落库时需要 `aiosqlite`（`pip install dafeiyu-core[asy]`）。
@@ -201,8 +230,12 @@ src/dafeiyu/
     ├── perm.py         106 行  五档权限
     ├── school.py       263 行  技能学校
     └── tuning.py        84 行  参数覆盖
+└── layers/
+    ├── bottom.py              底层：记忆补时间 + 挂「当时在做什么」
+    ├── engine.py              中层：按天对齐 / 信号 / 卡住的
+    └── top.py                 上层：拿中层证据改信念置信度
 examples/rhythm_demo.py          不用 key 的演示
-tests/                         248 个测试
+tests/                         273 个测试
 ```
 
 ---

@@ -2,6 +2,23 @@
 
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+### 新增
+
+- `layers/` — 上中下三层，全部零依赖、显式传库路径、返回 report dict：
+  - `layers.bottom` 给记忆补 `event_time` / `temporal_status` / `metadata.slot`，按区间模型挂 `metadata.ctx`（上限 3 小时）；写真实库前查 AstrBot 是否在跑，备份走 sqlite backup API
+  - `layers.engine` 按天分桶、对齐动作与记忆、产出 signals（`fake_done` / `repick_total` / `top_stale_days:*` / `vitals_flat`）与 stuck 清单
+  - `layers.top` 拿 signals 对四条信念加减证据，`conf = clamp(0.50 + 0.05·support − 0.12·counter, 0.15, 0.95)`，幂等
+  - `layers.run_all()` 一次串起三层
+- `tests/test_layers.py` — 25 个用例
+
+### 修复
+
+- 原 `engine.py` 的假完成轨迹读 `intentions.progress` 命中 0 条，实际写在 `intentions.why`，已改
+
+---
+
 ## [0.2.0] — 2026-11-07
 
 八块内核全部抽出，从 AstrBot 插件独立成包。
